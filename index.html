@@ -1,0 +1,197 @@
+import React, { useState, useEffect } from "react";
+import { Camera, Crown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+// Firebase imports
+import { initializeApp } from "firebase/app";
+import { getStorage, ref, uploadBytes, getDownloadURL, listAll } from "firebase/storage";
+
+// AI enhancement placeholder function
+async function enhancePhoto(file: File): Promise<File> {
+  // Simulate AI enhancement: you can integrate real AI API here
+  console.log('Enhancing photo:', file.name);
+  return file; // for now, just return original file
+}
+
+// Firebase config (trailing comma removed)
+const firebaseConfig = {
+  apiKey: "REPLACE_WITH_YOUR_API_KEY",
+  authDomain: "REPLACE_WITH_YOUR_AUTH_DOMAIN",
+  projectId: "REPLACE_WITH_YOUR_PROJECT_ID",
+  storageBucket: "REPLACE_WITH_YOUR_STORAGE_BUCKET",
+  messagingSenderId: "REPLACE_WITH_YOUR_SENDER_ID",
+  appId: "REPLACE_WITH_YOUR_APP_ID"
+};
+
+let app;
+try {
+  app = initializeApp(firebaseConfig);
+} catch (error) {
+  console.error("Firebase initialization error:", error);
+}
+
+let storage;
+if (app) {
+  try {
+    storage = getStorage(app);
+  } catch (error) {
+    console.error("Firebase Storage initialization error:", error);
+  }
+} else {
+  console.warn("Firebase app is not initialized. Storage not available.");
+}
+
+export default function RoyalStudioWebsite() {
+  const [images, setImages] = useState<{ url: string; name: string }[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [password, setPassword] = useState("");
+  const [bookingName, setBookingName] = useState("");
+  const [bookingDate, setBookingDate] = useState("");
+
+  const ADMIN_PASSWORD = "royal123";
+
+  // Load images from Firebase Storage
+  useEffect(() => {
+    if (!storage) return;
+    const listRef = ref(storage, 'gallery');
+    listAll(listRef)
+      .then(res => {
+        res.items.forEach(async (itemRef) => {
+          const url = await getDownloadURL(itemRef);
+          setImages(prev => [...prev, { url, name: itemRef.name }]);
+        });
+      })
+      .catch(err => console.error('Error fetching images:', err));
+  }, []);
+
+  const handleLogin = () => {
+    if (password === ADMIN_PASSWORD) {
+      setIsAdmin(true);
+      setPassword("");
+    } else {
+      alert("Wrong password");
+    }
+  };
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || !storage) {
+      alert('Storage not available. Cannot upload images.');
+      return;
+    }
+
+    const files = Array.from(e.target.files);
+    const uploadedImages: { url: string; name: string }[] = [];
+
+    for (let file of files) {
+      // Enhance photo before upload
+      file = await enhancePhoto(file);
+      const fileRef = ref(storage, `gallery/${file.name}`);
+      await uploadBytes(fileRef, file);
+      const url = await getDownloadURL(fileRef);
+      uploadedImages.push({ url, name: file.name });
+    }
+
+    setImages(prev => [...uploadedImages, ...prev]);
+  };
+
+  const handleBooking = () => {
+    if (!bookingName || !bookingDate) {
+      alert("Please fill in both name and date");
+      return;
+    }
+    const message = `Hello, I would like to book a session. Name: ${bookingName}, Date: ${bookingDate}`;
+    window.open(`https://wa.me/yourWhatsAppNumberHere?text=${encodeURIComponent(message)}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 text-white">
+      {/* Header */}
+      <header className="flex items-center justify-between p-6">
+        <div className="flex items-center gap-3">
+          <Crown className="w-8 h-8 text-yellow-300" />
+          <h1 className="text-2xl font-bold">Royal Studio</h1>
+        </div>
+        <nav className="hidden md:flex gap-6">
+          <a href="#gallery">Gallery</a>
+          <a href="#services">Services</a>
+          <a href="#contact">Contact</a>
+        </nav>
+      </header>
+
+      {/* Hero */}
+      <section className="text-center py-24 px-6">
+        <h2 className="text-5xl font-extrabold mb-6">
+          Turning Moments into Royal Memories
+        </h2>
+        <p className="max-w-2xl mx-auto mb-8 text-lg opacity-90">
+          Professional photography, creative visuals, and AI-powered enhancements.
+        </p>
+        <div className="flex justify-center gap-4">
+          <Button size="lg">Book Now</Button>
+          <Button size="lg" variant="secondary">View Gallery</Button>
+        </div>
+      </section>
+
+      {/* Services */}
+      <section id="services" className="py-20 px-6 bg-black/20">
+        <h3 className="text-3xl font-bold text-center mb-12">Our Services</h3>
+        <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+          {['Photography','Videography','Editing & Retouching','AI Photo Enhancement'].map((service)=>(
+            <Card key={service} className="bg-white/10 backdrop-blur rounded-2xl">
+              <CardContent className="p-6 text-center">
+                <Camera className="w-10 h-10 mx-auto mb-4" />
+                <h4 className="text-xl font-semibold">{service}</h4>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* Gallery */}
+      <section id="gallery" className="py-20 px-6">
+        <h3 className="text-3xl font-bold text-center mb-6">Royal Gallery</h3>
+        <p className="text-center mb-8 opacity-90">Admin-only upload area</p>
+
+        {!isAdmin && (
+          <div className="max-w-sm mx-auto bg-white/10 p-6 rounded-2xl mb-10 text-center">
+            <h4 className="font-semibold mb-4">Admin Login</h4>
+            <input type="password" placeholder="Enter admin password" value={password} onChange={e=>setPassword(e.target.value)} className="w-full mb-4 px-4 py-2 rounded text-black" />
+            <Button onClick={handleLogin}>Login</Button>
+          </div>
+        )}
+
+        {isAdmin && (
+          <div className="flex justify-center mb-10">
+            <label className="cursor-pointer bg-white/20 px-6 py-3 rounded-xl hover:bg-white/30 transition">
+              Upload Photos
+              <input type="file" multiple accept="image/*" className="hidden" onChange={handleUpload} />
+            </label>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-6xl mx-auto">
+          {images.length===0 && <p className="col-span-full text-center opacity-70">No uploads yet. Upload your first royal shot 📸</p>}
+          {images.map((img,index)=>(
+            <div key={index} className="overflow-hidden rounded-2xl">
+              <img src={img.url} alt={img.name} className="w-full h-full object-cover hover:scale-110 transition-transform duration-500" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Contact & Booking */}
+      <section id="contact" className="py-20 px-6 bg-black/30 text-center">
+        <h3 className="text-3xl font-bold mb-6">Contact & Booking</h3>
+        <div className="flex flex-col md:flex-row justify-center gap-6 mb-6">
+          <input type="text" placeholder="Your Name" value={bookingName} onChange={e=>setBookingName(e.target.value)} className="px-4 py-2 rounded text-black w-full md:w-60" />
+          <input type="date" value={bookingDate} onChange={e=>setBookingDate(e.target.value)} className="px-4 py-2 rounded text-black w-full md:w-60" />
+        </div>
+        <Button onClick={handleBooking} className="mb-6">Book via WhatsApp</Button>
+      </section>
+
+      {/* Footer */}
+      <footer className="text-center py-6 text-sm opacity-80">© {new Date().getFullYear()} Royal Studio. All rights reserved.</footer>
+    </div>
+  );
+}
